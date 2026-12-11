@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>ChemStock Lab — Chemistry Lab Inventory</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M9 3h6" />
+            <path d="M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3" />
+            <path d="M6.5 15h11" />
+          </svg>
+        </div>
+        <div>
+          <h1>ChemStock Lab</h1>
+          <p class="subtitle">Chemical Stock, Demand &amp; Reporting</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <a id="downloadApkBtn" class="btn btn-secondary" href="/download/apk" download="ChemStockLab.apk">
+          Download APK
+        </a>
+
+        <button id="openHistoryBtn" class="btn btn-secondary" type="button">
+          Stock History
+        </button>
+
+        <div class="pdf-group">
+          <select id="pdfScopeSelect" class="pdf-scope-select" aria-label="PDF report scope">
+            <option value="available">Available Chemicals</option>
+            <option value="filtered">Current Filtered View</option>
+            <option value="all">All Chemicals (Incl. 0)</option>
+          </select>
+          <button id="downloadPdfBtn" class="btn btn-outline-teal" type="button">
+            Download PDF Report
+          </button>
+        </div>
+
+        <button id="addChemicalBtn" class="btn btn-primary" type="button">
+          + Add Chemical
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Summary Metrics -->
+      <section class="summary-grid" aria-label="Inventory summary">
+        <button class="metric-card" data-quick-status="" data-quick-demand="" type="button">
+          <span class="metric-label">Total Chemicals</span>
+          <strong id="metricTotal" class="metric-value">0</strong>
+        </button>
+        <button class="metric-card metric-available" data-quick-status="available" data-quick-demand="" type="button">
+          <span class="metric-label">Available in Lab (&gt; 0)</span>
+          <strong id="metricAvailable" class="metric-value">0</strong>
+        </button>
+        <button class="metric-card metric-low" data-quick-status="low" data-quick-demand="" type="button">
+          <span class="metric-label">Low Stock Alerts</span>
+          <strong id="metricLowStock" class="metric-value">0</strong>
+        </button>
+        <button class="metric-card metric-demand-high" data-quick-status="" data-quick-demand="High" type="button">
+          <span class="metric-label">High Demand Items</span>
+          <strong id="metricHighDemand" class="metric-value">0</strong>
+        </button>
+      </section>
+
+      <!-- Filters Toolbar -->
+      <section class="filter-panel" aria-label="Filter chemicals">
+        <div class="filter-row">
+          <div class="filter-search-wrap">
+            <div class="filter-field filter-search">
+              <label for="filterName">Filter by Name / Formula / CAS</label>
+              <input
+                id="filterName"
+                type="search"
+                placeholder="Search name, formula, CAS..."
+                autocomplete="off"
+              />
+            </div>
+            <button
+              id="toggleFiltersBtn"
+              class="btn btn-secondary mobile-filter-toggle"
+              type="button"
+              aria-expanded="false"
+              aria-controls="advancedFilters"
+            >
+              Filters <span id="activeFilterCount" class="count-pill" hidden>0</span>
+            </button>
+          </div>
+
+          <div id="advancedFilters" class="advanced-filters">
+            <div class="filter-field filter-qty">
+              <label for="filterMinQty">Remaining Qty (Min)</label>
+              <input id="filterMinQty" type="number" min="0" step="any" placeholder="Min" />
+            </div>
+
+            <div class="filter-field filter-qty">
+              <label for="filterMaxQty">Remaining Qty (Max)</label>
+              <input id="filterMaxQty" type="number" min="0" step="any" placeholder="Max" />
+            </div>
+
+            <div class="filter-field">
+              <label for="filterDemand">Demand</label>
+              <select id="filterDemand">
+                <option value="">All Demand</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label for="filterStatus">Availability</label>
+              <select id="filterStatus">
+                <option value="">All Status</option>
+                <option value="available">Available (&gt; 0)</option>
+                <option value="low">Low Stock</option>
+                <option value="out">Out of Stock (0)</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label for="filterSort">Sort By</label>
+              <select id="filterSort">
+                <option value="name_asc">Name (A–Z)</option>
+                <option value="name_desc">Name (Z–A)</option>
+                <option value="qty_asc">Remaining Qty (Low → High)</option>
+                <option value="qty_desc">Remaining Qty (High → Low)</option>
+                <option value="demand_desc">Demand (High → Low)</option>
+                <option value="updated_desc">Recently Updated</option>
+              </select>
+            </div>
+
+            <div class="filter-actions">
+              <button id="resetFiltersBtn" class="btn btn-ghost" type="button">Reset</button>
+            </div>
+          </div>
+        </div>
+        <div id="filterError" class="inline-error" role="alert" hidden></div>
+      </section>
+
+      <!-- Chemicals Table -->
+      <section class="table-card">
+        <div class="table-header-bar">
+          <h2>Lab Chemicals <span id="resultCount" class="count-pill">0</span></h2>
+          <span class="table-hint">Use <strong>+ Stock</strong> when new shipments arrive or <strong>− Take</strong>
+            when taking chemicals.</span>
+        </div>
+
+        <div class="table-scroll">
+          <table class="chem-table">
+            <thead>
+              <tr>
+                <th>Chemical</th>
+                <th>Category &amp; Location</th>
+                <th>Demand</th>
+                <th>Available Quantity</th>
+                <th>Status</th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="chemicalsBody">
+              <tr>
+                <td colspan="6" class="empty-cell">Loading inventory...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add / Edit Chemical Modal -->
+  <div id="chemicalModal" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="chemicalModalTitle">
+      <div class="modal-header">
+        <h3 id="chemicalModalTitle">Add New Chemical</h3>
+        <button class="icon-close" type="button" data-close-modal="chemicalModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="chemicalForm" class="modal-body">
+        <input id="chemId" type="hidden" />
+
+        <div class="form-grid">
+          <div class="form-group span-2">
+            <label for="chemName">Chemical Name <span class="req">*</span></label>
+            <input id="chemName" type="text" required placeholder="e.g. Nitric Acid (70%)" />
+          </div>
+
+          <div class="form-group">
+            <label for="chemQuantity">Available Quantity <span class="req">*</span></label>
+            <input id="chemQuantity" type="number" min="0" step="any" required placeholder="e.g. 500" />
+          </div>
+
+          <div class="form-group">
+            <label for="chemUnit">Unit <span class="req">*</span></label>
+            <select id="chemUnit" required>
+              <option value="mL">mL</option>
+              <option value="L">L</option>
+              <option value="g" selected>g</option>
+              <option value="kg">kg</option>
+              <option value="mg">mg</option>
+              <option value="mol">mol</option>
+              <option value="bottles">bottles</option>
+              <option value="pcs">pcs</option>
+            </select>
+          </div>
+
+          <div class="form-group span-2">
+            <label>Demand Level <span class="req">*</span></label>
+            <div class="demand-selector" role="radiogroup" aria-label="Demand Level">
+              <label class="demand-option demand-opt-high">
+                <input type="radio" name="chemDemand" value="High" />
+                <span>High</span>
+              </label>
+              <label class="demand-option demand-opt-medium">
+                <input type="radio" name="chemDemand" value="Medium" checked />
+                <span>Medium</span>
+              </label>
+              <label class="demand-option demand-opt-low">
+                <input type="radio" name="chemDemand" value="Low" />
+                <span>Low</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="chemFormula">Chemical Formula</label>
+            <input id="chemFormula" type="text" placeholder="e.g. HNO3" />
+          </div>
+
+          <div class="form-group">
+            <label for="chemCas">CAS Number</label>
+            <input id="chemCas" type="text" placeholder="e.g. 7697-37-2" />
+          </div>
+
+          <div class="form-group">
+            <label for="chemCategory">Category</label>
+            <select id="chemCategory">
+              <option value="Acids">Acids</option>
+              <option value="Bases">Bases</option>
+              <option value="Solvents">Solvents</option>
+              <option value="Salts">Salts</option>
+              <option value="Indicators">Indicators</option>
+              <option value="Oxidizers">Oxidizers</option>
+              <option value="Reagents">Reagents</option>
+              <option value="Organic">Organic</option>
+              <option value="Inorganic">Inorganic</option>
+              <option value="General" selected>General</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="chemMinQty">Low Stock Alert Threshold</label>
+            <input id="chemMinQty" type="number" min="0" step="any" placeholder="e.g. 100 (optional)" />
+          </div>
+
+          <div class="form-group span-2">
+            <label for="chemLocation">Storage Location</label>
+            <input id="chemLocation" type="text" placeholder="e.g. Acid Cabinet A-1" />
+          </div>
+
+          <div class="form-group span-2">
+            <label for="chemNotes">Safety / Handling Notes</label>
+            <textarea id="chemNotes" rows="2" placeholder="Optional storage or handling notes..."></textarea>
+          </div>
+        </div>
+
+        <div id="chemicalFormError" class="inline-error" role="alert" hidden></div>
+
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="chemicalModal">Cancel</button>
+          <button id="saveChemicalBtn" class="btn btn-primary" type="submit">Save Chemical</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Update Stock Modal (Restock / Consume / Set) -->
+  <div id="stockModal" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-sm" role="dialog" aria-modal="true" aria-labelledby="stockModalTitle">
+      <div class="modal-header">
+        <h3 id="stockModalTitle">Update Chemical Stock</h3>
+        <button class="icon-close" type="button" data-close-modal="stockModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="stockForm" class="modal-body">
+        <input id="stockChemId" type="hidden" />
+
+        <div class="stock-chem-summary">
+          <div>
+            <div id="stockChemName" class="stock-chem-name">Chemical Name</div>
+            <div id="stockCurrentDisplay" class="stock-current-qty">Current: 0 g</div>
+          </div>
+          <span id="stockDemandBadge" class="badge">Medium</span>
+        </div>
+
+        <div class="stock-mode-tabs" role="tablist">
+          <button type="button" class="mode-tab active" data-stock-mode="restock">+ New Stock Arrived</button>
+          <button type="button" class="mode-tab" data-stock-mode="consume">− Take Chemical</button>
+          <button type="button" class="mode-tab" data-stock-mode="set">= Set Exact Qty</button>
+        </div>
+
+        <div class="form-group">
+          <label id="stockAmountLabel" for="stockAmount">Arrived Quantity</label>
+          <div class="input-with-unit">
+            <input id="stockAmount" type="number" min="0" step="any" required placeholder="Enter quantity" />
+            <span id="stockUnitTag" class="unit-tag">g</span>
+          </div>
+        </div>
+
+        <div id="stockPreview" class="stock-preview">New Balance: —</div>
+
+        <div id="consumeFields" class="consume-fields" hidden>
+          <div class="form-group">
+            <label for="stockTakenBy">Taken By (Name) <span class="req">*</span></label>
+            <input id="stockTakenBy" type="text" placeholder="e.g. Dr. Priya Sharma" />
+          </div>
+
+          <div class="form-group">
+            <label for="stockPurpose">Purpose <span class="req">*</span></label>
+            <input id="stockPurpose" type="text" placeholder="e.g. Titration assay for Batch 12" />
+          </div>
+        </div>
+
+        <div id="stockNoteGroup" class="form-group">
+          <label for="stockNote">Note / Batch</label>
+          <input id="stockNote" type="text" placeholder="e.g. New shipment Batch #204" />
+        </div>
+
+        <div id="stockFormError" class="inline-error" role="alert" hidden></div>
+
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="stockModal">Cancel</button>
+          <button id="saveStockBtn" class="btn btn-primary" type="submit">Update Stock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Per-Chemical Usage Report Modal -->
+  <div id="chemReportModal" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-lg" role="dialog" aria-modal="true" aria-labelledby="chemReportTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="chemReportTitle">Chemical Usage Report</h3>
+          <div id="chemReportSubtitle" class="subtitle">Details of who used this chemical</div>
+        </div>
+        <button class="icon-close" type="button" data-close-modal="chemReportModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="report-stats-grid">
+          <div class="report-stat">
+            <span class="metric-label">Available Stock</span>
+            <strong id="reportStatAvail">—</strong>
+          </div>
+          <div class="report-stat">
+            <span class="metric-label">Times Taken</span>
+            <strong id="reportStatTimes">0</strong>
+          </div>
+          <div class="report-stat">
+            <span class="metric-label">Total Taken</span>
+            <strong id="reportStatTaken">—</strong>
+          </div>
+          <div class="report-stat">
+            <span class="metric-label">Total Restocked</span>
+            <strong id="reportStatRestocked">—</strong>
+          </div>
+        </div>
+
+        <div class="report-toolbar">
+          <div class="report-filter-tabs" role="tablist">
+            <button type="button" class="mode-tab active" data-report-filter="taken">Who Used It (Taken)</button>
+            <button type="button" class="mode-tab" data-report-filter="all">All Movements</button>
+          </div>
+          <button id="downloadChemPdfBtn" class="btn btn-primary" type="button">
+            Download Chemical PDF
+          </button>
+        </div>
+
+        <div class="report-table-wrap">
+          <table class="chem-table report-table">
+            <thead>
+              <tr>
+                <th>Date / Time</th>
+                <th>Taken By / Action</th>
+                <th>Quantity</th>
+                <th>Purpose / Notes</th>
+                <th>Balance After</th>
+              </tr>
+            </thead>
+            <tbody id="chemReportBody">
+              <tr>
+                <td colspan="5" class="empty-cell">Loading report...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stock History Drawer -->
+  <div id="historyDrawer" class="drawer-backdrop" hidden>
+    <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="Stock History">
+      <div class="modal-header">
+        <h3>Stock Movement History</h3>
+        <button class="icon-close" type="button" data-close-modal="historyDrawer" aria-label="Close">&times;</button>
+      </div>
+      <div id="historyList" class="history-list">
+        <p class="empty-cell">Loading history...</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
